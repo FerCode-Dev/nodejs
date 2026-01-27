@@ -1,67 +1,76 @@
 import express from 'express'
-import crypto from 'node:crypto'
-import movies from './movies.json'with { type: 'json' }
-import z from 'zod'
+import crypto from 'node:crypto' 
+import movies from './movies.json' with { type: 'json' }
 
 const app = express()
-
 app.use(express.json())
 app.disable('x-powered-by')
 
-
-app.get('/', (req, res) => {
-  res.json({message: 'Hola mundo'})
-})
-
-//Recuperar todas las peliculas 
-//Recuperar una pelicula por un generos
 app.get('/movies', (req, res) => {
-  //Query Parameters
-  //Aplicar filtros, paginación o búsquedas sobre una colección de recursos
-const genre = req.query
-res.json(movies)
-if(genre){
-  const  filterMovies = movie.filter(
-    movie =>movie.genre.some(g =>g.ToLowerCase()=== genre.ToLowerCase())
-  )
-  return  res.json(filterMovies)
-}
-return json(movies)
+  res.header('Access-Control-Allow-Origin', '*')
+  
+  const { genre } = req.query
+
+  if (genre) {
+    const filterMovies = movies.filter(
+      movie => movie.genre.some(g => g.toLowerCase() === genre.toLowerCase())
+    )
+    return res.json(filterMovies) // El return es obligatorio aquí
+  }
+  
+  // ELIMINA cualquier res.json que esté arriba. Solo este al final:
+  res.json(movies)
 })
-//Recuperar una pelicula por ID
-app.get('/movies/:id', (req,res)=>{
-  //(Segmentos Dinámicos)
-  //Identificar un recurso único (como un ID de película o de usuario
-  const {id}=req.params
-   const movie = movies.find(movie => movie.id === id)
-   if(movie)return res.json (movie) 
-    res.status(404).json({message: 'Movie not found '})
+app.get('/movies/:id', (req, res) => {
+  const { id } = req.params
+  const movie = movies.find(movie => movie.id === id)
+  if (movie) return res.json(movie) 
+  res.status(404).json({ message: 'Movie not found' })
 })
 
+// NOTA: Asegúrate de tener definidas validateMovie y validatePartialMovie
+app.post('/movies', (req, res) => {
+  // Simulación si no tienes la función de validación importada:
+  // const result = { data: req.body } 
+  const result = validateMovie(req.body)
 
+  if (result.error) {
+    return res.status(400).json({ error: JSON.parse(result.error.message) })
+  }
 
-app.post('/movies', (req,res)=>{
-  const {title, genre,year,director,duration,rate,poster }=req.body
-
-const newMovie ={
-  //crea el ID
-  id:crypto.randomUUID(),
-  title, 
-  genre,
-  director,
-  year,
-  duration,
-  rate:rate ?? 0,
-  poster
-}
+  const newMovie = {
+    id: crypto.randomUUID(),
+    ...result.data
+  }
   movies.push(newMovie)
   res.status(201).json(newMovie)
 })
 
+app.patch('/movies/:id', (req, res) => {
+  const result = validatePartialMovie(req.body)
 
+  if (!result.success) {
+    return res.status(400).json({ error: JSON.parse(result.error.message) })
+  }
+
+  const { id } = req.params
+  const movieIndex = movies.findIndex(movie => movie.id === id)
+
+  if (movieIndex === -1) {
+    return res.status(404).json({ message: 'Movie not found' })
+  }
+
+  const updateMovie = {
+    ...movies[movieIndex],
+    ...result.data
+  }
+
+  movies[movieIndex] = updateMovie
+  return res.json(updateMovie)
+})
 
 const PORT = process.env.PORT ?? 1234
 
 app.listen(PORT, () => {
-  console.log(`server listening on port http://localhost:1234`)
+  console.log(`server listening on port http://localhost:${PORT}`)
 })
