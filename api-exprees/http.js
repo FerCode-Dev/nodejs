@@ -1,5 +1,5 @@
 import http from 'node:http'
-import fs from 'node:fs'
+import fs from 'node:fs' with { type: 'json' }
 
 const desiredPort = process.env.PORT ?? 1234
 
